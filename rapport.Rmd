@@ -114,12 +114,17 @@ document R Markdown (`rapport.Rmd`).
 kab(head(d0, 5), paste0("Cinq premières lignes du fichier Recensement.txt (n = ", n1, ")"), size = "scriptsize", row.names = FALSE)
 ```
 
-Fonctions R utilisées : `read.table()` (import), `dim()`, `head()`, `str()`, `class()` (structure),
-`is.na()`, `duplicated()`, `unique()` (contrôles), `table()`, `prop.table()` (effectifs et fréquences,
-globales ou conditionnelles), `cut()` (regroupement des codes), `subset()` (catégories 1, 2 et 5),
-`mean()`, `median()`, `sd()`, `var()`, `quantile()`, `IQR()` (position et dispersion), `aggregate()`,
-`tapply()` (indicateurs par groupe), `barplot()`, `hist()`, `boxplot()`, `plot()` (graphiques), `ecdf()`
-(fonction de répartition), `cor()` (corrélation), `segments()`, `lines()`, `legend()` (régressogramme de l'âge).
+Fonctions R utilisées :
+
+- import et structure : `read.table()`, `dim()`, `head()`, `str()`, `class()` ;
+- contrôles : `is.na()`, `duplicated()`, `unique()` ;
+- effectifs et fréquences, globales ou conditionnelles : `table()`, `prop.table()` ;
+- regroupements : `cut()` (regroupement des codes), `subset()` (catégories 1, 2 et 5) ;
+- position et dispersion : `mean()`, `median()`, `sd()`, `var()`, `quantile()`, `IQR()`, `aggregate()`,
+  `tapply()` (indicateurs par groupe) ;
+- graphiques : `barplot()`, `hist()`, `boxplot()`, `plot()`, `ecdf()` (fonction de répartition),
+  `segments()`, `lines()`, `legend()` (régressogramme de l'âge) ;
+- liaison : `cor()` (corrélation).
 
 ### Dictionnaire des variables
 
@@ -146,16 +151,22 @@ kab(dico, paste0("Dictionnaire et contrôle des variables (n = ", n1, ")"), size
 ```
 
 Le tableau \ref{tab:dico} met en regard le type statistique et le type R ; les deux ne coïncident
-pas toujours. NIV_ETUDES est stocké en entier, mais ses codes de `r min(d$NIV_ETUDES)` à
-`r max(d$NIV_ETUDES)` ne mesurent pas une quantité : l'écart entre deux codes n'a pas de sens. Ils
-suivent en revanche l'ordre des diplômes, ce qui en fait une variable qualitative ordinale. Nous ne
-calculons donc jamais de moyenne des codes. CATEGORIE est aussi un entier, mais ses
-`r length(unique(d$CATEGORIE))` codes désignent des métiers sans ordre naturel : c'est une variable
-nominale codée, traitée comme un facteur. REV_FOYER est à l'origine un revenu, donc une grandeur
-continue, mais le fichier ne donne que la classe (de 1 à `r max(d$REV_FOYER)`) : on la traite comme
-une variable ordinale en classes. SAL_HOR est continue (`r length(unique(s))` valeurs distinctes,
-avec des centimes). AGE est continue par nature, mais relevée en années entières
-(`r length(unique(d$AGE))` valeurs distinctes) ; NB_PERS et NB_ENF sont des comptages (quantitatives discrètes).
+pas toujours :
+
+- NIV_ETUDES est stocké en entier, mais ses codes de `r min(d$NIV_ETUDES)` à
+  `r max(d$NIV_ETUDES)` ne mesurent pas une quantité : l'écart entre deux codes n'a pas de sens. Ils
+  suivent en revanche l'ordre des diplômes, ce qui en fait une variable qualitative ordinale. Nous ne
+  calculons donc jamais de moyenne des codes ;
+- CATEGORIE est aussi un entier, mais ses
+  `r length(unique(d$CATEGORIE))` codes désignent des métiers sans ordre naturel : c'est une variable
+  nominale codée, traitée comme un facteur ;
+- REV_FOYER est à l'origine un revenu, donc une grandeur
+  continue, mais le fichier ne donne que la classe (de 1 à `r max(d$REV_FOYER)`) : on la traite comme
+  une variable ordinale en classes ;
+- SAL_HOR est continue (`r length(unique(s))` valeurs distinctes,
+  avec des centimes) ;
+- AGE est continue par nature, mais relevée en années entières
+  (`r length(unique(d$AGE))` valeurs distinctes) ; NB_PERS et NB_ENF sont des comptages (quantitatives discrètes).
 
 D'après le dictionnaire, STAT_MARI vaut C (célibataire), M (marié), V (veuf), D (divorcé) ou S (séparé),
 et REGION NE (Nord-Est), MW (Mid-Ouest), S (Sud) ou W (Ouest). Le fichier contient
@@ -192,16 +203,22 @@ signal <- regles[[4]] | regles[[5]]
 ```
 
 Le tableau \ref{tab:regles} applique sept règles. Une valeur suspecte n'est pas forcément fausse :
-aucune ligne n'est supprimée. La règle d'âge suit les sources : l'enquête porte sur les personnes de
-plus de 15 ans (dictionnaire), et dans les fichiers publics de la CPS l'âge est plafonné, le code 80
-regroupant les 80-84 ans (U.S. Census Bureau, 2012) ; la personne de `r max(d$AGE)` ans
-(`r sum(d$AGE == seuil$age_max)` cas) porte donc un code plafond, non suspect. Les `r nb_regle[2]` personnes de moins de `r seuil$majeur` ans
-peuvent travailler légalement. Les `r nb_regle[4]` salaires inférieurs au minimum fédéral (de
-`r fr(min(s), 2)` à `r fr(max(s[regles[[4]]]), 2)` \$/h) peuvent venir d'emplois à pourboires ou de
-cas exemptés. Les `r nb_regle[5]` salaires au-dessus de `r seuil$sal_max` \$/h valent
-`r paste(sort(s[regles[[5]]]), collapse = " et ")` \$/h : un cadre peut gagner autant, mais une valeur
-ronde comme `r max(s)` pourrait aussi correspondre au plafond du salaire horaire publié par la CPS
-(99,99 \$ au plus), ce que le fichier ne permet pas de confirmer. Le foyer de `r max(d$NB_PERS)` personnes est rare, pas impossible.
+aucune ligne n'est supprimée. Les principales règles se commentent ainsi :
+
+- **Âge.** La règle suit les sources : l'enquête porte sur les personnes de
+  plus de 15 ans (dictionnaire), et dans les fichiers publics de la CPS l'âge est plafonné, le code 80
+  regroupant les 80-84 ans (U.S. Census Bureau, 2012) ; la personne de `r max(d$AGE)` ans
+  (`r sum(d$AGE == seuil$age_max)` cas) porte donc un code plafond, non suspect.
+- **Mineurs.** Les `r nb_regle[2]` personnes de moins de `r seuil$majeur` ans
+  peuvent travailler légalement.
+- **Salaires bas.** Les `r nb_regle[4]` salaires inférieurs au minimum fédéral (de
+  `r fr(min(s), 2)` à `r fr(max(s[regles[[4]]]), 2)` \$/h) peuvent venir d'emplois à pourboires ou de
+  cas exemptés.
+- **Salaires élevés.** Les `r nb_regle[5]` salaires au-dessus de `r seuil$sal_max` \$/h valent
+  `r paste(sort(s[regles[[5]]]), collapse = " et ")` \$/h : un cadre peut gagner autant, mais une valeur
+  ronde comme `r max(s)` pourrait aussi correspondre au plafond du salaire horaire publié par la CPS
+  (99,99 \$ au plus), ce que le fichier ne permet pas de confirmer.
+- **Taille du foyer.** Le foyer de `r max(d$NB_PERS)` personnes est rare, pas impossible.
 
 Le salaire est renseigné et strictement positif pour tous les individus (`r sum(sal_ok)` valides,
 `r sum(!sal_ok)` exclu). La population analysée pour SAL_HOR est donc l'échantillon complet,
@@ -560,16 +577,21 @@ l'ensemble, la médiane des syndiqués (`r fr(median(s[sy == "oui"]), 0)` \$/h,
 `r fr(sy3["non", "2"], 0)` \$/h. Avec `r n_sy3["oui", "1"]` syndiqués dans la catégorie 1 et
 `r n_sy3["oui", "5"]` dans la catégorie 5, les données ne permettent pas de comparaison sérieuse.
 
-En résumé, trois constats se dégagent. (1) Le salaire horaire est très asymétrique : la moyenne
-(`r fr(mean(s), 2)` \$/h) dépasse la médiane (`r fr(median(s), 0)` \$/h) et `r sum(atyp)` valeurs
-dépassent la moustache haute. (2) Il est associé au niveau d'études, avec une médiane qui passe de
-`r fr(t_es[["Médiane"]][1], 1)` à `r fr(t_es[["Médiane"]][3], 2)` \$/h entre le secondaire et le bachelor.
-(3) L'écart entre hommes et femmes observé sur l'ensemble (`r fr(t_sx$med_M[1] - t_sx$med_F[1], 1)` \$/h
-de médiane) ne se retrouve pas dans toutes les catégories et s'inverse dans la catégorie 5. Ces
-résultats ont deux limites. Limite 1 : l'échantillon de `r n1` personnes n'est pas décrit comme
-représentatif, et certains sous-groupes sont minuscules (`r min(t_es$n)` personnes pour l'école
-spécifique, `r t_sx$n_M[4]` hommes dans la catégorie 5). Limite 2 : des variables importantes
-manquent, comme la durée du travail ou l'ancienneté, et les données datent de 2012.
+En résumé, trois constats se dégagent :
+
+1. Le salaire horaire est très asymétrique : la moyenne
+   (`r fr(mean(s), 2)` \$/h) dépasse la médiane (`r fr(median(s), 0)` \$/h) et `r sum(atyp)` valeurs
+   dépassent la moustache haute.
+2. Il est associé au niveau d'études, avec une médiane qui passe de
+   `r fr(t_es[["Médiane"]][1], 1)` à `r fr(t_es[["Médiane"]][3], 2)` \$/h entre le secondaire et le bachelor.
+3. L'écart entre hommes et femmes observé sur l'ensemble (`r fr(t_sx$med_M[1] - t_sx$med_F[1], 1)` \$/h
+   de médiane) ne se retrouve pas dans toutes les catégories et s'inverse dans la catégorie 5.
+
+Ces résultats ont deux limites :
+
+- l'échantillon de `r n1` personnes n'est pas décrit comme représentatif, et certains sous-groupes sont
+  minuscules (`r min(t_es$n)` personnes pour l'école spécifique, `r t_sx$n_M[4]` hommes dans la catégorie 5) ;
+- des variables importantes manquent, comme la durée du travail ou l'ancienneté, et les données datent de 2012.
 
 ## Discussion critique de la Partie 1
 
@@ -579,8 +601,11 @@ différences de composition suffisent à créer ou à masquer un écart : la co
 un exemple, puisque l'écart global change de sens dans la catégorie 5. Établir une discrimination
 demanderait de comparer des personnes semblables sur tout le reste, ce qu'une enquête descriptive de
 ce type ne permet pas. Des variables absentes du fichier pourraient modifier les
-comparaisons : le temps de travail (temps partiel ou temps plein, heures supplémentaires),
-l'ancienneté dans l'emploi et le secteur (public ou privé).
+comparaisons :
+
+- le temps de travail (temps partiel ou temps plein, heures supplémentaires) ;
+- l'ancienneté dans l'emploi ;
+- le secteur (public ou privé).
 
 ```{r rev}
 t_rev <- table(d$REV_FOYER)
@@ -619,14 +644,17 @@ pas de trancher, puisqu'elles ne contiennent que les codes (les `r length(t_rev)
 2012) : la borne de `r fr(1000 * haut5, 0)` \$ est donc très probablement une erreur de saisie pour
 `r fr(1000 * bornes_rev[6], 0)` \$. Nous n'avons rien corrigé, puisque l'analyse n'utilise que les codes.
 
-**Questions transversales.** La qualité des données importées se contrôle avec `str()` et `class()` (types),
-`is.na()` (manquants), `duplicated()` (doublons) et des règles explicites (tableau \ref{tab:regles}), sans
-suppression automatique. `prop.table()` sans `margin` divise par le total du tableau (part globale) ; avec
-`margin = 1`, chaque ligne fait 100 % (pourcentages conditionnels, seuls adaptés pour comparer des groupes).
-Un boxplot ne suffit pas : il ne montre ni les effectifs, ni le mode, ni l'accumulation sur les montants ronds,
-que l'histogramme révèle. La sensibilité aux valeurs extrêmes se vérifie en recalculant moyenne et médiane
-sans ces valeurs (deux plus hauts salaires, salaires signalés) et, pour $\eta^2$, sans les petits groupes.
-Enfin, `rapport.Rmd` régénère tous les graphiques et chiffres à chaque compilation.
+**Questions transversales.**
+
+- Qualité des données : elle se contrôle avec `str()` et `class()` (types), `is.na()` (manquants),
+  `duplicated()` (doublons) et des règles explicites (tableau \ref{tab:regles}), sans suppression automatique.
+- Pourcentages : `prop.table()` sans `margin` divise par le total du tableau (part globale) ; avec
+  `margin = 1`, chaque ligne fait 100 % (pourcentages conditionnels, seuls adaptés pour comparer des groupes).
+- Graphiques : un boxplot ne suffit pas, car il ne montre ni les effectifs, ni le mode, ni l'accumulation sur
+  les montants ronds, que l'histogramme révèle.
+- Valeurs extrêmes : leur effet se vérifie en recalculant moyenne et médiane sans ces valeurs (deux plus hauts
+  salaires, salaires signalés) et, pour $\eta^2$, sans les petits groupes.
+- Reproductibilité : `rapport.Rmd` régénère tous les graphiques et chiffres à chaque compilation.
 
 ### Comparaison avec un indicateur récent (option de la question 26)
 
@@ -681,11 +709,17 @@ de dollars de 1970, notés k\$, non actualisés), variables définies par Harri
 dans le package `MASS` (Venables et Ripley, 2002).
 Les analyses sont descriptives et ne permettent aucune conclusion causale.
 
-Fonctions R utilisées : `plot()`, `abline()` (nuage et droite), `mean()`, `cov()`, `var()`, `lm()`, `summary()`,
-`coef()`, `all.equal()` (moindres carrés), `cor()` et `cor.test()` (corrélation), `fitted()`, `residuals()`, `sd()`, `sigma()`, `hist()`, `boxplot()`
-(ajustement et résidus), `predict()` (prévision), `cut()`, `tapply()`, `segments()`, `lines()`, `legend()` (régressogramme), `poly()`
-(polynômes de degré 2 à 4), `AIC()` (comparaison de modèles). Tous les chiffres de cette partie sont
-calculés dans ce document ; le script `tp_partie2.R` refait les mêmes calculs, tableaux et figures.
+Fonctions R utilisées :
+
+- nuage et droite : `plot()`, `abline()` ;
+- moindres carrés : `mean()`, `cov()`, `var()`, `lm()`, `summary()`, `coef()`, `all.equal()` ;
+- corrélation : `cor()`, `cor.test()` ;
+- ajustement et résidus : `fitted()`, `residuals()`, `sd()`, `sigma()`, `hist()`, `boxplot()` ;
+- prévision : `predict()` ;
+- régressogramme : `cut()`, `tapply()`, `segments()`, `lines()`, `legend()` ;
+- polynômes et comparaison de modèles : `poly()` (degrés 2 à 4), `AIC()`.
+
+Tous les chiffres de cette partie sont calculés dans ce document ; le script `tp_partie2.R` refait les mêmes calculs, tableaux et figures.
 
 ## Résultats
 
