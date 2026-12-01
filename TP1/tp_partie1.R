@@ -64,7 +64,7 @@ for (v in c("SEXE", "REGION", "STAT_MARI", "SYNDICAT", "CATEGORIE")) {
   cat("\n", v, "(n =", nrow(d), ")\n"); print(freq(d[[v]]))
 }
 
-# Q7. Deux graphiques : barres horizontales ordonnées (CATEGORIE) et barres de SEXE
+# Q7. Deux graphiques : barres horizontales ordonnées (CATEGORIE) et barres de REGION
 options(bitmapType = "cairo")   # accents corrects dans les PNG
 if (.Platform$OS.type != "windows") invisible(Sys.setlocale("LC_ALL", "C.UTF-8"))
 dir.create("figures", showWarnings = FALSE)
@@ -169,7 +169,10 @@ par(mar = c(13, 4, 3, 1))
 boxplot(SAL_HOR ~ ETUDES, d, las = 2, xlab = "", ylab = "Salaire horaire ($/h)",
         main = "Salaire horaire selon le niveau d'études")
 dev.off()
-cor(d$NIV_ETUDES, d$SAL_HOR, method = "spearman")
+# rapport de corrélation eta² (cours 3) : variance inter-groupes / variance totale, comme dans rapport.Rmd
+eta2 <- function(y, g) { nk <- tapply(y, g, length)
+  sum(nk * (tapply(y, g, mean) - mean(y))^2) / sum((y - mean(y))^2) }
+eta2(d$SAL_HOR, d$ETUDES)
 
 # Q21. Âge et salaire : nuage de points + régressogramme (cours 4) ; tranches de 10 ans, 60-80 regroupées (peu de > 70 ans)
 png("figures/fig_age_sal.png", width = 700, height = 450)
