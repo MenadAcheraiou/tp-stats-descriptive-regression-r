@@ -1,9 +1,9 @@
 ---
 title: "Statistique descriptive et régression sous R"
-subtitle: "TP à rendre — Partie 1 : données socio-économiques (CPS 2012) ; Partie 2 : régression sur Boston (1970)"
+subtitle: "TP à rendre. Partie 1 : données socio-économiques (CPS 2012) ; Partie 2 : régression sur Boston (1970)"
 author:
   - "Binôme : Menad Acheraiou et Belgacem Smaali"
-  - "Université Paris Cité — année universitaire 2026-2027"
+  - "Université Paris Cité, année universitaire 2026-2027"
 date: "Novembre 2026"
 papersize: a4
 geometry: margin=2.5cm
@@ -22,7 +22,7 @@ header-includes:
   - \usepackage{lmodern}
   - \usepackage{float}
   - \usepackage{booktabs}
-  - \usepackage[labelsep=endash]{caption}
+  - \usepackage[labelsep=period]{caption}
   - \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
   - \floatplacement{figure}{H}
   - \usepackage{etoolbox}
@@ -41,9 +41,11 @@ data("Boston")
 x <- Boston$lstat; y <- Boston$medv
 # Palette Okabe-Ito (distincte pour les daltoniens) des figures de la Partie 2
 gris <- "#00000055"; rouge <- "#D55E00"; bleu <- "#0072B2"; vert <- "#009E73"; rose <- "#CC79A7"
+d0 <- d; vars <- names(d0)                  # les 11 variables du fichier
 d$ETUDES <- cut(d$NIV_ETUDES, breaks = c(31, 39, 42, 43, 44, 45, 46),
-                labels = c("<= Secondaire", "Postsec. sans bachelor", "Bachelor", "Master", "Ecole specifique", "Doctorat"))
-d3 <- subset(d, CATEGORIE %in% c(1, 2, 5)); d3$CATEGORIE <- factor(d3$CATEGORIE)
+                labels = c("Secondaire ou moins", "Postsec. sans bachelor", "Bachelor",
+                           "Master", "École spécifique", "Doctorat"))
+stopifnot(!anyNA(d$ETUDES))                 # aucun code hors 32-46
 tab <- function(df, cap, ...) knitr::kable(df, caption = cap, booktabs = TRUE, ...)
 ```
 
@@ -61,9 +63,7 @@ régression linéaire puis polynomiale.
 Les deux jeux de données sont **historiques** et les analyses **descriptives** : elles décrivent ce qui est observé dans
 ces échantillons, sans prétendre à la situation actuelle, à une relation de cause à effet ou à une preuve de
 discrimination. Le rapport suit le plan suivant : pour chaque partie, données et méthodes, résultats commentés puis
-discussion critique ; une conclusion générale et la bibliographie terminent le document. Le fichier
-`rapport.Rmd`, exécutable de bout en bout, est le script de référence : il recalcule tous les chiffres, tableaux
-et figures du rapport. Les scripts `tp_partie1.R` et `tp_partie2.R` reprennent pas à pas les calculs principaux.
+discussion critique ; une conclusion générale et la bibliographie terminent le document. Le script R remis avec ce rapport, `rapport.Rmd` (R Markdown), s'exécute de bout en bout : il recalcule tous les chiffres, tableaux et figures présentés. Les scripts `tp_partie1.R` et `tp_partie2.R` reprennent pas à pas les calculs principaux.
 Le rapport est produit sous R `r paste(R.version$major, R.version$minor, sep = ".")` (R Core Team, 2024) avec les
 packages rmarkdown et knitr (Xie, 2015) ; les tableaux sont mis en forme par `kable()`.
 
@@ -78,12 +78,8 @@ petit <- function(k, size = "small") {
   k[] <- sub("\\centering", paste0("\\centering\\", size, "\\setlength{\\tabcolsep}{4pt}"), k, fixed = TRUE); k }
 kab <- function(df, cap, size = "small", ...) petit(tab(df, cap, format = "latex", position = "H", linesep = "", ...), size)
 
-vars <- setdiff(names(d), "ETUDES")          # les 11 variables du fichier
-d0 <- d[vars]
 n1 <- nrow(d)
 s <- d$SAL_HOR
-levels(d$ETUDES) <- c("Secondaire ou moins", "Postsec. sans bachelor", "Bachelor",
-                      "Master", "École spécifique", "Doctorat")
 d3 <- subset(d, CATEGORIE %in% c(1, 2, 5)); d3$CATEGORIE <- factor(d3$CATEGORIE)
 lib3 <- c("1 (gestion)", "2 (libérale)", "5 (bureau)")
 moy_par <- function(y, g) tapply(y, g, mean)
@@ -106,8 +102,7 @@ choisies. Nous ne présentons donc pas l'échantillon comme représentatif de la
 tous les résultats portent sur ces `r n1` individus. Le fichier ne contient ni nom ni adresse, ce qui
 permet d'afficher les premières lignes sans risque d'identification (tableau \ref{tab:head}). Les
 libellés des codes viennent du dictionnaire fourni avec les données (DescriptionA.pdf, cité plus bas
-« dictionnaire »). Tous les tableaux, chiffres et figures de cette partie sont régénérés par ce
-document R Markdown (`rapport.Rmd`).
+« dictionnaire »).
 
 ```{r head}
 # aucune variable identifiante (nom, adresse) : affichage possible
@@ -124,7 +119,7 @@ Fonctions R utilisées :
   `tapply()` (indicateurs par groupe) ;
 - graphiques : `barplot()`, `hist()`, `boxplot()`, `plot()`, `ecdf()` (fonction de répartition),
   `segments()`, `lines()`, `legend()` (régressogramme de l'âge) ;
-- liaison : `cor()` (corrélation).
+- liaison : `cor()` (corrélation), `chisq.test()` (test du khi-deux).
 
 ### Dictionnaire des variables
 
@@ -139,7 +134,7 @@ dico <- data.frame(
   `Type statistique` = c("quanti. continue (années entières)", "quali. nominale", "quali. nominale", "quali. nominale",
                          "quanti. continue", "quali. nominale (binaire)", "quali. nominale (codes)",
                          "quali. ordinale (codes)", "quanti. discrète", "quanti. discrète",
-                         "quali. ordinale (classes)"),
+                         "quanti. continue (en classes)"),
   `Type R` = sapply(d0, class),
   NA_ = colSums(is.na(d0)),
   Distinctes = sapply(d0, function(v) length(unique(v))),
@@ -160,9 +155,11 @@ pas toujours :
 - CATEGORIE est aussi un entier, mais ses
   `r length(unique(d$CATEGORIE))` codes désignent des métiers sans ordre naturel : c'est une variable
   nominale codée, traitée comme un facteur ;
-- REV_FOYER est à l'origine un revenu, donc une grandeur
-  continue, mais le fichier ne donne que la classe (de 1 à `r max(d$REV_FOYER)`) : on la traite comme
-  une variable ordinale en classes ;
+- REV_FOYER est un revenu, donc une variable quantitative continue par nature, que le cours range
+  parmi les variables continues : comme pour l'âge, la nature dépend des valeurs possibles, pas de la
+  façon dont elles sont relevées. Le fichier ne donne toutefois que la tranche de revenu
+  (`r max(d$REV_FOYER)` tranches d'amplitudes inégales) : en pratique, ces codes se manipulent comme une
+  variable ordinale ;
 - SAL_HOR est continue (`r length(unique(s))` valeurs distinctes,
   avec des centimes) ;
 - AGE est continue par nature, mais relevée en années entières
@@ -465,7 +462,10 @@ Les catégories 1 et 2 ont la même médiane, `r fr(t_cat[["Médiane"]][1], 0)`�
 et l'intervalle interquartile passe de `r fr(t_cat$Q3[3] - t_cat$Q1[3], 2)` à
 `r fr(t_cat$Q3[1] - t_cat$Q1[1], 2)` \$/h. Les salaires de bureau sont donc à la fois plus bas et
 plus homogènes. La catégorie 1 repose sur `r t_cat$n[1]` personnes seulement, et sa moyenne
-(`r fr(t_cat$Moyenne[1], 2)` \$/h) dépend beaucoup de quelques hauts salaires.
+(`r fr(t_cat$Moyenne[1], 2)` \$/h) dépend beaucoup de quelques hauts salaires. Le sujet n'impose pas
+le type de graphique : nous plaçons les boîtes à moustaches côte à côte, sur la même échelle, car la question porte sur le centre et la dispersion, que la boîte résume (médiane, quartiles, valeurs
+éloignées). Trois histogrammes d'effectifs aussi différents se compareraient mal, et le tableau donne
+ce que la boîte ne montre pas (effectifs, moyennes).
 
 ```{r sexe-sal}
 ss <- function(df) c(n_F = sum(df$SEXE == "F"), moy_F = mean(df$SAL_HOR[df$SEXE == "F"]),
@@ -475,6 +475,9 @@ t_sx <- rbind(ss(d), t(sapply(split(d3, d3$CATEGORIE), ss)))
 t_sx <- data.frame(Champ = c(paste0("Ensemble (n = ", n1, ")"), paste("Catégorie", lib3)),
                    t_sx, row.names = NULL)
 t_sx[, c(3, 4, 6, 7)] <- round(t_sx[, c(3, 4, 6, 7)], 2)
+rep_sexe <- prop.table(n_sexe3, margin = 2)      # répartition de chaque sexe entre les catégories 1, 2 et 5
+ch3 <- chisq.test(n_sexe3)                       # khi-deux d'indépendance sexe x catégorie (cours 3)
+stopifnot(min(ch3$expected) >= 5)                # effectifs théoriques suffisants
 kab(t_sx, "Salaire horaire (\\$/h) selon le sexe, ensemble puis catégories 1, 2 et 5",
     col.names = c("Champ", "n F", "Moyenne F", "Médiane F", "n M", "Moyenne M", "Médiane M"))
 ```
@@ -486,9 +489,16 @@ catégories, la conclusion n'est pas la même partout. L'écart en faveur des ho
 catégories 1 et 2, où il atteint `r fr(t_sx$moy_M[3] - t_sx$moy_F[3], 2)` \$/h en moyenne pour la
 catégorie 2. Dans la catégorie 5, il s'inverse : la médiane comme la moyenne des femmes
 (`r fr(t_sx$med_F[4], 2)` et `r fr(t_sx$moy_F[4], 2)` \$/h) dépassent celles des hommes
-(`r fr(t_sx$med_M[4], 2)` et `r fr(t_sx$moy_M[4], 2)` \$/h). L'écart global peut aussi refléter la
-composition des catégories : les femmes sont surreprésentées dans la catégorie 5, la moins payée des trois. Les
-effectifs par cellule sont faibles (`r t_sx$n_M[4]` hommes dans la catégorie 5), ce qui interdit de
+(`r fr(t_sx$med_M[4], 2)` et `r fr(t_sx$moy_M[4], 2)` \$/h). L'écart global peut aussi refléter la composition des catégories, ce qu'on appelle un effet de structure : la
+moyenne d'un sexe est la moyenne pondérée de ses moyennes par catégorie, avec pour poids la répartition de ce
+sexe entre les catégories. Or, sur ces trois catégories, les femmes sont surreprésentées dans la catégorie 5, la moins payée :
+`r fr(100 * rep_sexe["5", "F"])` % des femmes des trois catégories y travaillent, contre
+`r fr(100 * rep_sexe["5", "M"])` % des hommes. Le test du khi-deux d'indépendance entre le sexe et la catégorie
+(`chisq.test()`, `r sum(n3)` personnes, effectifs théoriques tous supérieurs à 5) donne
+$\chi^2$ = `r fr(ch3$statistic, 2)` pour `r ch3$parameter` degrés de liberté et une p-valeur de
+`r fr(ch3$p.value, 4)` : au seuil de 5 %, on rejette l'indépendance. Ce test suppose des individus tirés au
+hasard, que le sujet ne garantit pas : sa p-valeur indique seulement qu'un écart de répartition aussi marqué
+serait improbable si le sexe et la catégorie étaient indépendants. Les effectifs par cellule sont faibles (`r t_sx$n_M[4]` hommes dans la catégorie 5), ce qui interdit de
 généraliser.
 
 ```{r etudes-sal}
@@ -508,7 +518,8 @@ boxplot(SAL_HOR ~ ETUDES, d, horizontal = TRUE, las = 1, col = "grey85", frame =
 
 La médiane du salaire augmente avec le niveau d'études (sauf pour l'école spécifique, `r t_es$n[5]` personnes), de `r fr(t_es[["Médiane"]][1], 1)` \$/h pour le
 secondaire ou moins à `r fr(t_es[["Médiane"]][3], 2)` \$/h pour le bachelor et `r fr(t_es[["Médiane"]][4], 1)`
-\$/h pour le master (tableau \ref{tab:etudes-sal}, figure \ref{fig:fig-etudes-sal}). Le doctorat
+\$/h pour le master (tableau \ref{tab:etudes-sal}, figure \ref{fig:fig-etudes-sal}, dont les boîtes sont
+horizontales pour garder lisibles les libellés des six groupes, effectifs entre parenthèses). Le doctorat
 affiche `r fr(t_es[["Médiane"]][6], 0)` \$/h, mais sur `r t_es$n[6]` personnes. Le rapport de corrélation
 vaut $\eta^2$ = `r fr(e2_et, 3)` : c'est la part de la variance totale du salaire qui est inter-groupes
 (il varie de 0, groupes de même moyenne, à 1, salaire constant dans chaque groupe), soit
@@ -523,6 +534,7 @@ ou leur région, et rien ne permet ici de séparer ces facteurs.
 cl_age <- cut(d$AGE, breaks = c(10, 20, 30, 40, 50, 60, 80))
 stopifnot(!anyNA(cl_age))
 n_age <- table(cl_age); moy_age <- tapply(d$SAL_HOR, cl_age, mean); med_age <- tapply(d$SAL_HOR, cl_age, median)
+age_moy <- tapply(d$AGE, cl_age, mean)           # âge moyen observé dans chaque tranche
 centres_age <- c(15, 25, 35, 45, 55, 70)
 bornes_age <- c(min(d$AGE), 20, 30, 40, 50, 60, max(d$AGE))
 par(mar = c(4, 4, 1, 1))
@@ -543,7 +555,10 @@ tranche (`r n_age[6]` personnes), car il n'y a que `r sum(d$AGE > 70)` personnes
 tranches comptent de `r min(n_age[2:5])` à `r max(n_age[2:5])` personnes. Les moyennes sont placées aux centres des
 tranches (`r centres_age[1]`, `r centres_age[2]`, ..., `r centres_age[6]` ans) ; pour les tranches extrêmes, nous gardons
 les milieux de ]10 ; 20] et ]60 ; 80], bien que les âges observés y soient `r min(d$AGE)`-20 et
-`r min(d$AGE[d$AGE > 60])`-`r max(d$AGE)` ans. Le salaire moyen monte vite, de
+`r min(d$AGE[d$AGE > 60])`-`r max(d$AGE)` ans. Dans la dernière tranche, l'âge moyen n'est que de
+`r fr(age_moy[6], 1)` ans : placer ce point à 70 ans le décale vers la droite. Placer chaque moyenne à l'âge
+moyen de sa tranche serait une alternative défendable ; nous gardons les milieux, comme pour le
+régressogramme de la Partie 2. Le salaire moyen monte vite, de
 `r fr(moy_age[1], 1)` \$/h chez les `r min(d$AGE)`-20 ans à `r fr(moy_age[3], 1)` \$/h entre 30 et 40 ans, puis plus
 lentement, de `r fr(min(diff(moy_age)[3:5]), 1)` à `r fr(max(diff(moy_age)[3:5]), 1)` \$/h par tranche : `r fr(moy_age[4], 1)`, `r fr(moy_age[5], 1)` et `r fr(moy_age[6], 1)` \$/h dans les tranches suivantes. Le coefficient de corrélation
 linéaire est faible, r = `r fr(r_age, 3)`, en partie parce que la relation n'est pas une droite.
@@ -596,8 +611,7 @@ Ces résultats ont deux limites :
 ## Discussion critique de la Partie 1
 
 Une différence de salaire entre deux groupes ne prouve ni une discrimination ni un lien de cause à
-effet. Les groupes comparés diffèrent sur d'autres points que celui qui les définit, et ces
-différences de composition suffisent à créer ou à masquer un écart : la comparaison par sexe en donne
+effet. Les groupes comparés diffèrent sur d'autres points que celui qui les définit, et ces différences de composition (effet de structure) suffisent à créer ou à masquer un écart : la comparaison par sexe en donne
 un exemple, puisque l'écart global change de sens dans la catégorie 5. Établir une discrimination
 demanderait de comparer des personnes semblables sur tout le reste, ce qu'une enquête descriptive de
 ce type ne permet pas. Des variables absentes du fichier pourraient modifier les
@@ -613,7 +627,7 @@ t_rev <- table(d$REV_FOYER)
 # classe 1 : moins de 5 k$ ; classe 5 : jusqu'à 14,5 k$ ; classe 16 : 150 k$ ou plus (ouverte)
 bornes_rev <- c(0, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 35, 40, 50, 60, 75, 100, 150)
 haut5 <- 14.5                                  # borne haute de la classe 5 dans le dictionnaire
-larg <- c(diff(bornes_rev), NA); larg[5] <- haut5 - bornes_rev[5]   # largeurs (classes 1 et 16 ouvertes)
+larg <- c(diff(bornes_rev), NA)                # largeurs avec la borne officielle 15 k$ pour la classe 5 (classes 1 et 16 ouvertes)
 kab(rbind(`Borne (k$)` = sub(",0$", "", fr(bornes_rev, 1)), n = as.vector(t_rev),
           `%` = fr(100 * as.vector(prop.table(t_rev)))) |>
       as.data.frame() |> setNames(names(t_rev)),
@@ -626,9 +640,9 @@ classe_med <- which(cumsum(prop.table(t_rev)) >= 0.5)[1]
 Les classes de revenu du foyer décrivent une répartition ordonnée (tableau \ref{tab:rev}) : la classe
 médiane est la classe `r classe_med`, soit un revenu annuel du foyer compris entre
 `r fr(1000 * bornes_rev[classe_med], 0)` et `r fr(1000 * bornes_rev[classe_med + 1], 0)` \$, et les classes
-`r names(t_rev)[1]` à `r names(t_rev)[5]` (moins de `r fr(1000 * haut5, 0)` \$) réunissent
-`r fr(100 * sum(prop.table(t_rev)[1:5]))` % des foyers. D'après le dictionnaire, la largeur des classes va de
-`r fr(1000 * min(larg[2:15]), 0)` \$ (classe 5) à `r fr(1000 * max(larg[2:15]), 0)` \$ (classe 15), et les
+`r names(t_rev)[1]` à `r names(t_rev)[5]` (moins de `r fr(1000 * bornes_rev[6], 0)` \$) réunissent
+`r fr(100 * sum(prop.table(t_rev)[1:5]))` % des foyers. Avec la borne officielle de la classe 5 (voir ci-dessous), la largeur des classes va de
+`r fr(1000 * min(larg[2:15]), 0)` \$ (classes 2 à 5) à `r fr(1000 * max(larg[2:15]), 0)` \$ (classe 15), et les
 classes 1 et 16 sont ouvertes (moins de `r fr(1000 * bornes_rev[2], 0)` \$ ; `r fr(1000 * bornes_rev[16], 0)` \$
 ou plus, soit `r fr(100 * prop.table(t_rev)[16])` % des foyers). Ces classes permettent de comparer des groupes
 par leurs fréquences de classes. Elles empêchent en revanche de calculer exactement une moyenne, une variance
@@ -654,7 +668,7 @@ pas de trancher, puisqu'elles ne contiennent que les codes (les `r length(t_rev)
   les montants ronds, que l'histogramme révèle.
 - Valeurs extrêmes : leur effet se vérifie en recalculant moyenne et médiane sans ces valeurs (deux plus hauts
   salaires, salaires signalés) et, pour $\eta^2$, sans les petits groupes.
-- Reproductibilité : `rapport.Rmd` régénère tous les graphiques et chiffres à chaque compilation.
+- Reproductibilité : le script remis (`rapport.Rmd`) régénère tous les graphiques et chiffres à chaque compilation.
 
 ### Comparaison avec un indicateur récent (option de la question 26)
 
@@ -719,7 +733,7 @@ Fonctions R utilisées :
 - régressogramme : `cut()`, `tapply()`, `segments()`, `lines()`, `legend()` ;
 - polynômes et comparaison de modèles : `poly()` (degrés 2 à 4), `AIC()`.
 
-Tous les chiffres de cette partie sont calculés dans ce document ; le script `tp_partie2.R` refait les mêmes calculs, tableaux et figures.
+
 
 ## Résultats
 
@@ -826,13 +840,13 @@ abline(h = c(-2, 0, 2) * sd(res), lty = c(2, 1, 2), col = rouge, lwd = 2)
 ```
 
 ```{r res-stats}
-res <- residuals(m)
 sd_res <- sd(res); sg <- sigma(m)
 n_sup <- sum(res > 2 * sd_res); n_inf <- sum(res < -2 * sd_res)
 n_plaf <- sum(res > 2 * sd_res & y == 50)        # secteurs au-dessus de la bande et plafonnés à 50 k$
 # bornes 0 (pourcentage >= 0) et 40 (> max observé) : mêmes six classes que le sujet (régressogramme)
 cl <- cut(x, breaks = c(0, 5, 10, 15, 20, 25, 40))
 sd_cl <- tapply(res, cl, sd)                     # dispersion des résidus par classe de lstat
+xm_cl <- tapply(x, cl, mean)                     # moyenne de lstat dans chaque classe
 ```
 
 L'écart-type empirique des résidus, `sd(residuals(m))`, vaut `r fr(sd_res, 3)` k\$ ; `sigma(m)` vaut
@@ -900,7 +914,10 @@ sont les milieux des classes : `r fr(centres[2], 1)`, `r fr(centres[3], 1)`, `r
 classes extrêmes ne sont pas bornées dans le sujet. Pour la première, lstat est un pourcentage, donc jamais
 négatif : 0 est sa borne naturelle et nous prenons `r fr(centres[1], 1)`, milieu de [0 ; 5]. Pour la dernière, il n'y a
 pas de borne naturelle ; nous prenons 40, valeur ronde qui couvre le maximum observé (`r fr(max(x), 2)` %), et donc
-`r fr(centres[6], 1)`, milieu de [25 ; 40]. La moyenne de medv descend de
+`r fr(centres[6], 1)`, milieu de [25 ; 40]. Ces abscisses suivent la convention du code R fourni par
+l'enseignant. Une autre convention, défendable, placerait chaque moyenne à la moyenne de lstat dans sa classe
+(`r fr(xm_cl[1], 2)` et `r fr(xm_cl[6], 2)` pour les classes extrêmes) : la courbe passerait alors par le point
+moyen de chaque classe et ne dépendrait plus de la borne 40, choisie arbitrairement. Ce sont surtout les deux extrémités de la courbe qui bougeraient, ce qui ne change pas la lecture. La moyenne de medv descend de
 `r fr(moy[1], 1)` k\$ dans la première classe à `r fr(moy[6], 1)` k\$ dans la dernière : la baisse est
 rapide au début puis ralentit. Par rapport à la droite (figure \ref{fig:regressogramme}), la fonction constante par
 morceaux est au-dessus pour la première et la dernière classe (résidus moyens de `r fr(mres[1], 1)` et
@@ -909,7 +926,7 @@ la courbure, mais ses marches dépendent du découpage choisi et chaque palier n
 
 ### Polynômes et AIC
 
-```{r fig-poly, fig.cap="Ajustements linéaire et polynomiaux (degrés 2 à 4) de medv (k\\$) sur lstat (\\%), n = 506 ; degré 3 retenu en trait plein", fig.height=3.3}
+```{r fig-poly, fig.cap="Ajustements linéaire et polynomiaux (degrés 2 à 4) de medv (k\\$) sur lstat (\\%), n = 506 ; degré 4 retenu en trait plein", fig.height=3.3}
 mods <- list(lin = m, d2 = lm(medv ~ poly(lstat, 2, raw = TRUE), Boston),
              d3 = lm(medv ~ poly(lstat, 3, raw = TRUE), Boston),
              d4 = lm(medv ~ poly(lstat, 4, raw = TRUE), Boston))
@@ -917,9 +934,9 @@ xs <- data.frame(lstat = seq(min(x), max(x), length.out = 200))
 cols <- c(rouge, bleu, vert, rose)
 par(mar = c(4, 4, 0.5, 1))
 plot(x, y, pch = 16, col = gris, xlab = "lstat (%)", ylab = "medv (k$)", las = 1)
-lw <- c(2, 2, 3, 2); lt <- c(3, 2, 1, 4)   # degré 3 (retenu) : trait plein et plus épais
+lw <- c(2, 2, 2, 3); lt <- c(3, 2, 4, 1)   # degré 4 (retenu) : trait plein et plus épais
 for (i in 1:4) lines(xs$lstat, predict(mods[[i]], xs), col = cols[i], lwd = lw[i], lty = lt[i])
-legend("topright", c("linéaire", "degré 2", "degré 3 (retenu)", "degré 4"), col = cols, lwd = lw, lty = lt, bty = "n", cex = 0.8)
+legend("topright", c("linéaire", "degré 2", "degré 3", "degré 4 (retenu)"), col = cols, lwd = lw, lty = lt, bty = "n", cex = 0.8)
 ```
 
 ```{r tab-poly}
@@ -932,7 +949,10 @@ kab(data.frame(Modèle = c("Linéaire", "Degré 2", "Degré 3", "Degré 4"), `Pa
 xg <- data.frame(lstat = seq(min(x), max(x), by = 0.01))
 remontee <- function(k) { f <- predict(k, xg); i <- which(diff(f) > 0); if (length(i)) xg$lstat[i[1]] else NA }
 hausse <- sapply(mods[2:4], remontee)
-stopifnot(is.na(hausse["d3"]))   # le texte affirme que seul le degré 3 reste décroissant
+stopifnot(is.na(hausse["d3"]))   # le texte affirme que le degré 3 reste décroissant
+mres_k <- sapply(mods, function(k) tapply(residuals(k), cl, mean))   # résidu moyen par classe de lstat
+ecart_k <- apply(abs(mres_k), 2, max)            # plus grand écart à 0 de ces moyennes, par modèle
+creux <- sapply(mods[c("d2", "d4")], function(k) { f <- predict(k, xg); c(min(f), f[length(f)]) })  # creux et valeur finale
 x_plat <- xg$lstat[which.max(diff(predict(mods$d3, xg)))]   # lstat où le degré 3 est le plus plat
 ```
 
@@ -946,29 +966,39 @@ par épouser le bruit de l'échantillon, d'où de mauvaises prévisions sur de n
 Le R² ne mesure que l'ajustement aux données ayant servi à estimer le modèle.
 
 L'AIC, qui pénalise le nombre de paramètres, baisse à chaque degré : `r frp(aics[1], 1)`, `r frp(aics[2], 1)`,
-`r frp(aics[3], 1)` puis `r frp(aics[4], 1)` ; il est minimal au degré 4. Comme le demande le sujet, ce critère
-ne suffit pas à lui seul. Le gain d'AIC est énorme du linéaire au degré 2 (`r fr(aics[1] - aics[2], 0)` points), puis
-plus faible (`r fr(aics[2] - aics[3], 1)` points du degré 2 au degré 3, `r fr(aics[3] - aics[4], 1)` du degré 3 au
-degré 4) pour des courbes très proches sur la plage des données, alors que chaque degré ajoute un paramètre. Les
-graphiques comptent aussi : la courbe du degré 2 remonte à partir de lstat = `r fr(hausse[1], 1)` % et celle du
-degré 4 à partir de `r fr(hausse[3], 1)` % (`r sum(x > hausse[3])` secteurs au-delà). Une hausse de medv quand lstat
-augmente n'apparaît pas dans l'ensemble du nuage, mais les `r sum(x > 30)` secteurs au-delà de 30 % sont trop peu
-nombreux pour trancher. Le degré 3 n'est pas parfait non plus : il s'aplatit vers lstat = `r fr(x_plat, 1)` % puis
-redescend plus vite, sous les derniers points. Tous les polynômes sont donc fragiles aux extrémités ; parmi eux,
-seul le degré 3 reste décroissant sur toute la plage observée. Nous retenons donc le **degré 3** : son R² est proche
-de celui du degré 4 (`r fr(r2s[3], 3)` contre `r fr(r2s[4], 3)`), il a un paramètre de moins et il reste
-décroissant. Ce choix reste discutable :
-l'AIC est plus bas de `r fr(aics[3] - aics[4], 1)` points au degré 4, un écart du même ordre que celui du degré 2 au
-degré 3 ; c'est l'examen des graphiques et la complexité qui nous font préférer le degré 3, comme le recommande le
-cours (choix du degré d'après le graphe, les résidus et le degré le plus faible possible).
+`r frp(aics[3], 1)` puis `r frp(aics[4], 1)` ; il est minimal au degré 4. Le cours présente ce critère comme un outil de choix « dans le but de faire de la
+prévision », à côté de l'examen du graphe, des résidus et de la recherche du degré le plus faible possible ; comme
+le demande le sujet, il ne suffit pas à lui seul. Le gain d'AIC est énorme du linéaire au degré 2 (`r fr(aics[1] - aics[2], 0)` points), puis faible et
+presque identique du degré 2 au degré 3 (`r fr(aics[2] - aics[3], 1)` points) et du degré 3 au degré 4
+(`r fr(aics[3] - aics[4], 1)` points) : parmi les modèles demandés, rien dans l'AIC ne justifie de s'arrêter
+avant le degré 4. Nous examinons donc aussi les graphiques et les résidus. La courbe du degré 2 remonte à partir
+de lstat = `r fr(hausse[1], 1)` % (de `r fr(creux[1, 1], 1)` à `r fr(creux[2, 1], 1)` k\$), sur
+`r sum(x > hausse[1])` secteurs, alors que la dernière classe du régressogramme (lstat > 25) a la moyenne la plus
+basse (`r fr(moy[6], 1)` k\$ contre `r fr(moy[5], 1)` k\$ pour la classe précédente). Le degré 3 reste
+décroissant, mais il s'aplatit vers lstat = `r fr(x_plat, 1)` % puis redescend plus vite, sous les derniers
+points. Le degré 4 remonte aussi, et même davantage (de `r fr(creux[1, 2], 1)` à `r fr(creux[2, 2], 1)` k\$), mais
+seulement à partir de `r fr(hausse[3], 1)` %, sur `r sum(x > hausse[3])` secteurs : trop peu pour dire si cette
+remontée est réelle. Ses résidus fluctuent le mieux autour de 0, comme le demande le
+cours : par classe de lstat, leur moyenne s'écarte de 0 d'au plus `r fr(ecart_k[4], 1)` k\$, contre
+`r fr(ecart_k[3], 1)` k\$ au degré 3, `r fr(ecart_k[2], 1)` k\$ au degré 2 et `r fr(ecart_k[1], 1)` k\$ pour la droite.
+Cet avantage vient surtout de la première classe (lstat $\leq$ 5) ; dans la dernière, le degré 2 est mieux
+centré (`r fr(mres_k[6, 2], 1)` contre +`r fr(mres_k[6, 4], 1)` k\$). Nous retenons donc le **degré 4** : il a l'AIC
+le plus bas des modèles demandés et les résidus les mieux centrés sur l'essentiel de la plage observée. Ce choix
+a deux limites : un paramètre de plus que le degré 3 pour un gain modeste, et une courbe à ne pas utiliser
+au-delà d'environ 30 % de lstat, où elle remonte sans que les données suffisent à le confirmer.
 
 ## Discussion critique de la Partie 2
 
 Les données datent de 1970 et portent sur des secteurs, non sur des individus : une corrélation entre secteurs
 ne se transpose pas à un secteur donné ni aux personnes qui y vivent (biais écologique). Le plafond de medv à
 `r max(y)` k\$ (`r sum(y == max(y))` secteurs) tronque la variable en haut du nuage et contribue aux résidus
-positifs. La variable lstat est une mesure agrégée, construite par Harrison et Rubinfeld (1978) à partir du
-recensement de 1970. Les modèles
+positifs. La variable lstat est une mesure agrégée construite par Harrison et Rubinfeld (1978) à partir du
+recensement de 1970 : c'est la moyenne de la part d'adultes n'ayant fait aucune année de *high school* (lycée) et de la part d'hommes actifs classés comme ouvriers non qualifiés
+(*laborers*) (Fairlearn, 2026). Le « faible statut » reflète donc un choix de ses auteurs, non une mesure
+neutre. Le jeu contient aussi une variable `black`, fonction de la part de résidents noirs du secteur, que
+les auteurs ont construite en supposant que la ségrégation raciale influe sur les prix ; pour ce motif
+éthique, la bibliothèque Python scikit-learn a retiré ce jeu de données en 2022 (scikit-learn, 2022). Nous
+n'utilisons pas cette variable, mais elle rappelle que ces données reflètent les catégories de leur époque. Les modèles
 ne sont comparés que sur les données ayant servi à les ajuster, et les secteurs voisins ne
 sont sans doute pas indépendants, ce qui fragilise les tests. Enfin, une association forte (R² = `r fr(r2, 2)`
 pour le modèle linéaire) n'établit pas de lien de cause à effet : d'autres caractéristiques des secteurs, absentes de
@@ -985,12 +1015,26 @@ variables importantes (temps de travail, ancienneté) manquent.
 
 Dans la Partie 2, la valeur médiane des logements est plus basse dans les secteurs où lstat est élevé : la droite des moindres carrés
 ($\hat y =$ `r fr(b0, 2)` $-$ `r fr(-b1, 3)` $x$, R² = `r fr(r2, 2)`) résume la tendance, et le test de Pearson rejette
-l'absence de corrélation au seuil de 5 %. La liaison est pourtant courbée : nous retenons un polynôme de degré 3.
-L'AIC est minimal au degré 4 (`r frp(aics[4], 1)` contre `r frp(aics[3], 1)`), mais le degré 3 a un paramètre de moins
-et reste décroissant sur toute la plage observée, contrairement aux degrés 2 et 4.
+l'absence de corrélation au seuil de 5 %. La liaison est pourtant courbée : nous retenons un polynôme de degré 4.
+Ce degré a l'AIC le plus bas des modèles demandés (`r frp(aics[4], 1)` contre `r frp(aics[3], 1)` au degré 3)
+et les résidus les mieux centrés ; il ne doit cependant pas servir au-delà d'environ 30 % de lstat, où sa courbe remonte sur très
+peu de secteurs.
 
 Dans les deux parties, les résultats décrivent des associations et non des causes ; ils portent sur des données
 historiques de 1970 et 2012 et ne se transposent pas à la situation actuelle.
+
+# Déclaration d'utilisation de l'intelligence artificielle
+
+Nous avons utilisé l'assistant d'intelligence artificielle Claude (Anthropic) pour :
+
+- la documentation : recherche et lecture de sources (description officielle des fichiers de la CPS, séries
+  du BLS, origine et limites du jeu `Boston`) ;
+- des questions sur les commandes R et la correction du script lorsque c'était nécessaire ;
+- la relecture du rapport, avec des propositions de rédaction et de reformulation de certains passages, que
+  nous avons relues, vérifiées et modifiées si nécessaire.
+
+Les choix d'analyse, la vérification des résultats, les interprétations et la réflexion critique ont été
+discutés et validés par le binôme ; chacun de nous peut expliquer les méthodes, le script et les conclusions.
 
 # Bibliographie
 
@@ -1010,6 +1054,11 @@ historiques de 1970 et 2012 et ne se transposent pas à la situation actuelle.
   <https://fred.stlouisfed.org/series/CES0500000003> et <https://fred.stlouisfed.org/series/CPIAUCSL>.
 - Harrison D. et Rubinfeld D. L. (1978), « Hedonic prices and the demand for clean air », *Journal of Environmental
   Economics and Management*, 5, 81-102 (origine du jeu de données `Boston`).
+- Fairlearn (2026), *Revisiting the Boston Housing Dataset* (définition de lstat d'après Harrison et Rubinfeld,
+  1978, p. 96) : <https://fairlearn.org/main/user_guide/datasets/boston_housing_data.html>, consulté le
+  2 décembre 2026.
+- scikit-learn (2022), documentation de `load_boston`, version 1.1 (retrait du jeu en version 1.2) :
+  <https://scikit-learn.org/1.1/modules/generated/sklearn.datasets.load_boston.html>, consulté le 2 décembre 2026.
 - Venables W. N. et Ripley B. D. (2002), *Modern Applied Statistics with S*, 4^e^ éd., Springer (package `MASS`).
 - R Core Team (2024), *R: A Language and Environment for Statistical Computing*, version `r paste(R.version$major, R.version$minor, sep = ".")`, R Foundation for
   Statistical Computing, Vienne ; documentation des fonctions `lm`, `cor.test`, `predict`, `AIC` et `hist`.

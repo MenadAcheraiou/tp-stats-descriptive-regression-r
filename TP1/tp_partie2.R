@@ -1,5 +1,7 @@
 # TP — Partie 2 : régression sur MASS::Boston (X = lstat, Y = medv en milliers de dollars de 1970)
 # Exécution : depuis le dossier TP1/, Rscript tp_partie2.R (les figures sont écrites dans TP1/figures/)
+# Script pas à pas : les PNG produits ici sont des versions de travail ; les figures et chiffres
+# du rapport sont produits par rapport.Rmd (script de référence).
 library(MASS)
 data("Boston")
 x <- Boston$lstat; y <- Boston$medv
@@ -14,7 +16,7 @@ range(x); range(y); sum(y == 50)   # étendues ; secteurs plafonnés à medv = 5
 png("figures/fig_boston_nuage.png", width = 700, height = 450)
 plot(x, y, pch = 16, col = gris, xlab = "lstat (%)", ylab = "medv (k$)",
      main = "Valeur médiane des logements selon lstat (n = 506)")
-dev.off()
+invisible(dev.off())
 
 # Q2. Droite des moindres carrés : formules du cours (b1 = Cov/Var, même rapport avec n ou n-1) puis lm()
 b1 <- cov(x, y) / var(x)
@@ -27,7 +29,7 @@ png("figures/fig_boston_droite.png", width = 700, height = 450)
 plot(x, y, pch = 16, col = gris, xlab = "lstat (%)", ylab = "medv (k$)",
      main = "Droite des moindres carrés (n = 506)")
 abline(mod, col = rouge, lwd = 2)
-dev.off()
+invisible(dev.off())
 
 # Q3-Q4. Corrélation, R², test de Pearson (H0 : rho = 0)
 r <- cor(x, y); c(r = r, r2 = r^2, R2_lm = summary(mod)$r.squared,
@@ -48,7 +50,7 @@ boxplot(res, ylab = "Résidu (k$)", main = "Boîte à moustaches")
 plot(x, res, pch = 16, col = gris, xlab = "lstat (%)", ylab = "Résidu (k$)",
      main = "Résidus selon lstat\n(lignes : 0 et ± 2 écarts-types)")
 abline(h = c(-2, 0, 2) * sd(res), lty = c(2, 1, 2), col = rouge, lwd = 2)
-dev.off()
+invisible(dev.off())
 
 # Q7. Prévision pour lstat = 12 %
 predict(mod, data.frame(lstat = 12))
@@ -70,7 +72,7 @@ lines(centres, moy, col = vert, lwd = 2, lty = 2, type = "b", pch = 17)
 abline(mod, col = rouge, lwd = 2)
 legend("topright", c("Moyennes par classe (constante par morceaux)", "Courbe reliant les moyennes", "Droite de régression"),
        col = c(bleu, vert, rouge), lwd = c(3, 2, 2), lty = c(1, 2, 1), pch = c(NA, 17, NA), bty = "n")
-dev.off()
+invisible(dev.off())
 table(cl)
 
 # Q9-Q10. Polynômes de degré 2, 3, 4 et AIC
@@ -86,14 +88,16 @@ sapply(mods, AIC); -diff(sapply(mods, AIC))   # écarts d'AIC d'un degré au sui
 xg <- data.frame(lstat = seq(min(x), max(x), by = 0.01))
 remontee <- function(k) { f <- predict(k, xg); i <- which(diff(f) > 0); if (length(i)) xg$lstat[i[1]] else NA }
 hausse <- sapply(mods[2:4], remontee)
-stopifnot(is.na(hausse["d3"]))   # seul le degré 3 reste décroissant
+stopifnot(is.na(hausse["d3"]))   # le degré 3 reste décroissant
 hausse; sum(x > hausse["d4"])   # secteurs au-delà de la remontée du degré 4
+# résidu moyen par classe de lstat (classes du régressogramme) : le degré 4 est le mieux centré
+round(sapply(mods, function(k) tapply(residuals(k), cl, mean)), 2)
 xs <- data.frame(lstat = seq(min(x), max(x), length.out = 200))
 cols <- c(rouge, bleu, vert, rose)
 png("figures/fig_boston_poly.png", width = 700, height = 450)
 plot(x, y, pch = 16, col = gris, xlab = "lstat (%)", ylab = "medv (k$)",
      main = "Ajustements linéaire et polynomiaux (n = 506)")
-lw <- c(2, 2, 3, 2)   # degré 3 (retenu) plus épais
-for (i in 1:4) lines(xs$lstat, predict(mods[[i]], xs), col = cols[i], lwd = lw[i], lty = i)
-legend("topright", c("linéaire", "degré 2", "degré 3 (retenu)", "degré 4"), col = cols, lwd = lw, lty = 1:4, bty = "n")
-dev.off()
+lw <- c(2, 2, 2, 3); lt <- c(3, 2, 4, 1)   # degré 4 (retenu) : trait plein et plus épais, comme dans rapport.Rmd
+for (i in 1:4) lines(xs$lstat, predict(mods[[i]], xs), col = cols[i], lwd = lw[i], lty = lt[i])
+legend("topright", c("linéaire", "degré 2", "degré 3", "degré 4 (retenu)"), col = cols, lwd = lw, lty = lt, bty = "n")
+invisible(dev.off())

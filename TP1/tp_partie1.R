@@ -1,5 +1,7 @@
 # TP statistique descriptive - Partie 1 : Recensement (CPS, juillet 2012)
 # Exécution : Rscript tp_partie1.R  (depuis le dossier contenant Recensement.txt)
+# Script pas à pas : les PNG produits ici sont des versions de travail ; les figures et chiffres
+# du rapport sont produits par rapport.Rmd (script de référence).
 
 # ---- 1.1 Importation et qualité des données ----
 
@@ -72,25 +74,29 @@ png("figures/fig_categories.png", width = 800, height = 500)
 barplot(sort(table(d$CATEGORIE)), horiz = TRUE, las = 1, col = "steelblue",
         xlab = "Effectif (individus)", ylab = "Catégorie professionnelle",
         main = paste0("Répartition par catégorie professionnelle (n = ", nrow(d), ")"))
-dev.off()
+invisible(dev.off())
 png("figures/fig_region.png", width = 600, height = 450)
 barplot(100 * prop.table(table(d$REGION)), col = "grey60",
         ylab = "Fréquence (%)", xlab = "Région",
         main = paste0("Répartition par région (n = ", nrow(d), ")"))
-dev.off()
+invisible(dev.off())
 
 # Q8. Niveaux d'études : codes d'origine puis regroupement (codes de l'énoncé)
 table(d$NIV_ETUDES)
 d$ETUDES <- cut(d$NIV_ETUDES, breaks = c(31, 39, 42, 43, 44, 45, 46),
-                labels = c("<=Secondaire", "Postsecondaire sans bachelor",
-                           "Bachelor", "Master", "école spécifique", "Doctorat"))
+                labels = c("Secondaire ou moins", "Postsec. sans bachelor", "Bachelor",
+                           "Master", "École spécifique", "Doctorat"))   # mêmes libellés que rapport.Rmd
+stopifnot(!anyNA(d$ETUDES))   # aucun code hors 32-46
 freq(d$ETUDES)
 
 # Q9. Catégories 1, 2, 5 : pourcentages conditionnels
-d3 <- subset(d, CATEGORIE %in% c(1, 2, 5))
+d3 <- subset(d, CATEGORIE %in% c(1, 2, 5)); d3$CATEGORIE <- factor(d3$CATEGORIE)
 round(100 * prop.table(table(d3$CATEGORIE, d3$SEXE), margin = 1), 1)    # sexe | catégorie
 round(100 * prop.table(table(d3$CATEGORIE, d3$ETUDES), margin = 1), 1)  # études | catégorie
 table(d3$CATEGORIE, d3$SEXE)  # effectifs bruts pour comparaison (Q10)
+ch3 <- chisq.test(table(d3$CATEGORIE, d3$SEXE))   # khi-deux d'indépendance sexe x catégorie (cours 3)
+ch3; min(ch3$expected)   # effectifs théoriques : tous >= 5, le test est utilisable
+round(100 * prop.table(table(d3$CATEGORIE, d3$SEXE), margin = 2), 1)  # répartition de chaque sexe (effet de structure)
 
 # ---- 1.3 Distributions et indicateurs ----
 
@@ -108,14 +114,14 @@ hist(d$SAL_HOR, breaks = seq(0, 100, 5), col = "steelblue", xlab = "Salaire hora
      ylab = "Effectif", main = "Histogramme (classes de 5 $/h)")
 boxplot(d$SAL_HOR, horizontal = TRUE, xlab = "Salaire horaire ($/h)",
         main = "Boîte à moustaches")
-dev.off()
+invisible(dev.off())
 png("figures/fig_sal_classes.png", width = 900, height = 450)
 par(mfrow = c(1, 2))
 hist(d$SAL_HOR, breaks = seq(0, 100, 20), col = "grey60", xlab = "Salaire horaire ($/h)",
      ylab = "Effectif", main = "Classes de 20 $/h")
 hist(d$SAL_HOR, breaks = seq(0, 100, 2), col = "grey60", xlab = "Salaire horaire ($/h)",
      ylab = "Effectif", main = "Classes de 2 $/h")
-dev.off()
+invisible(dev.off())
 
 # Q14-Q15. Moyenne vs médiane ; IQR et règle 1,5 x IQR
 iqr <- IQR(d$SAL_HOR)
@@ -133,7 +139,7 @@ Fn <- ecdf(d$SAL_HOR)
 png("figures/fig_ecdf_sal.png", width = 700, height = 450)
 plot(Fn, xlab = "Salaire horaire ($/h)", ylab = "F(x)", main = "Fonction de répartition empirique")
 abline(v = 15, h = Fn(15), lty = 2)
-dev.off()
+invisible(dev.off())
 Fn(15)                        # proportion gagnant au plus 15 $/h
 mean(d$SAL_HOR <= 15)       # recoupement par calcul direct (doit égaler Fn(15))
 quantile(d$SAL_HOR, 0.9)      # quantile d'ordre 0,9
@@ -146,8 +152,6 @@ c(var_R = var(d$SAL_HOR), n_moins_1 = sum((d$SAL_HOR - mean(d$SAL_HOR))^2) / (n 
 # ---- 1.4 Comparer et interpréter ----
 
 # Q18. Salaires par catégorie 1, 2, 5 : tableau commun et boxplot comparatif
-d3 <- subset(d, CATEGORIE %in% c(1, 2, 5))
-d3$CATEGORIE <- factor(d3$CATEGORIE)
 tab_cat <- aggregate(SAL_HOR ~ CATEGORIE, d3,
                      function(x) round(c(n = length(x), moy = mean(x), med = median(x),
                                          sd = sd(x), Q1 = unname(quantile(x, .25)),
@@ -156,7 +160,7 @@ tab_cat
 png("figures/fig_sal_categorie.png", width = 700, height = 450)
 boxplot(SAL_HOR ~ CATEGORIE, d3, xlab = "Catégorie professionnelle",
         ylab = "Salaire horaire ($/h)", main = "Salaire horaire par catégorie")
-dev.off()
+invisible(dev.off())
 
 # Q19. Salaire selon le sexe : global puis par catégorie
 aggregate(SAL_HOR ~ SEXE, d, function(x) round(c(n = length(x), moy = mean(x), med = median(x)), 2))
@@ -168,7 +172,7 @@ png("figures/fig_sal_etudes.png", width = 900, height = 500)
 par(mar = c(13, 4, 3, 1))
 boxplot(SAL_HOR ~ ETUDES, d, las = 2, xlab = "", ylab = "Salaire horaire ($/h)",
         main = "Salaire horaire selon le niveau d'études")
-dev.off()
+invisible(dev.off())
 # rapport de corrélation eta² (cours 3) : variance inter-groupes / variance totale, comme dans rapport.Rmd
 eta2 <- function(y, g) { nk <- tapply(y, g, length)
   sum(nk * (tapply(y, g, mean) - mean(y))^2) / sum((y - mean(y))^2) }
@@ -184,13 +188,14 @@ stopifnot(!anyNA(cl_age))
 table(cl_age); sum(d$AGE > 70)
 moy_age <- tapply(d$SAL_HOR, cl_age, mean); moy_age; diff(moy_age)
 tapply(d$SAL_HOR, cl_age, median); range(d$AGE[d$AGE > 60])
+tapply(d$AGE, cl_age, mean)   # âge moyen par tranche (65 ans dans la tranche 60-80)
 centres_age <- c(15, 25, 35, 45, 55, 70)   # milieux des tranches (extrêmes : milieux de ]10;20] et ]60;80])
 bornes_age <- c(min(d$AGE), 20, 30, 40, 50, 60, max(d$AGE))
 segments(bornes_age[-7], moy_age, bornes_age[-1], moy_age, col = "#0072B2", lwd = 3)
 lines(centres_age, moy_age, col = "#009E73", lwd = 2, lty = 2, type = "b", pch = 17)
 legend("topleft", c("Moyenne par tranche", "Courbe reliant les moyennes"), col = c("#0072B2", "#009E73"),
        lwd = c(3, 2), lty = c(1, 2), pch = c(NA, 17), bty = "n", cex = 0.7)
-dev.off()
+invisible(dev.off())
 cor(d$AGE, d$SAL_HOR)
 
 # Q22. Syndicat selon la catégorie ; salaires syndiqués / non syndiqués
