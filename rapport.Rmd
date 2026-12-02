@@ -1030,8 +1030,7 @@ Nous avons utilisé l'assistant d'intelligence artificielle Claude (Anthropic) p
 - la documentation : recherche et lecture de sources (description officielle des fichiers de la CPS, séries
   du BLS, origine et limites du jeu `Boston`) ;
 - des questions sur les commandes R et la correction du script lorsque c'était nécessaire ;
-- la relecture du rapport, avec des propositions de rédaction et de reformulation de certains passages, que
-  nous avons relues, vérifiées et modifiées si nécessaire.
+- Reformulation de certains passages, que nous avons relues, vérifiées et modifiées si nécessaire.
 
 Les choix d'analyse, la vérification des résultats, les interprétations et la réflexion critique ont été
 discutés et validés par le binôme ; chacun de nous peut expliquer les méthodes, le script et les conclusions.
